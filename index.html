@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Nube Kinton - Dragon Ball Z</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
+    html,body { height:100%; margin:0; background:#000; overflow:hidden; font-family: 'Bangers', cursive; touch-action: none; }
+    #container { width:100%; height:100%; display:block; }
+    .hud {
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      color: #FFD700;
+      text-shadow: 0 0 15px rgba(255,215,0,0.9), 0 0 30px rgba(255,215,0,0.5), 0 3px 8px rgba(0,0,0,.9);
+      font-weight: 700;
+      z-index: 10;
+      user-select:none;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    .hud .meters { font-size: 32px; line-height:1.3; color: #FF6B00; text-shadow: 0 0 10px rgba(255,107,0,0.8), 0 3px 8px rgba(0,0,0,.9); }
+    .hud .status { margin-top:8px; font-size:18px; opacity:0.95; color: #00E5FF; }
+    .hud .boosts { margin-top:6px; font-size:16px; color: #00FF00; text-shadow: 0 0 8px rgba(0,255,0,0.8); }
+    .progressBar {
+      width: 250px;
+      height: 8px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 10px;
+      margin-top: 10px;
+      border: 2px solid rgba(255,215,0,0.6);
+      overflow: hidden;
+    }
+    .progressFill {
+      height: 100%;
+      background: linear-gradient(90deg, #FFD700, #FF6B00);
+      width: 0%;
+      transition: width 0.3s;
+      box-shadow: 0 0 10px rgba(255,215,0,0.8);
+    }
+    .phaseIndicator {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      color: #FFD700;
+      font-size: 72px;
+      text-shadow: 0 0 20px rgba(255,215,0,1), 0 0 40px rgba(255,107,0,0.8);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .centerMsg {
+      position:absolute;
+      left:50%; top:50%;
+      transform:translate(-50%,-50%);
+      color:#FFD700; text-align:center; z-index:20;
+      background: rgba(255,69,0,0.9); 
+      padding:28px 36px; 
+      border-radius:20px;
+      display:none;
+      border: 5px solid #FFD700;
+      box-shadow: 0 0 40px rgba(255,215,0,0.8), inset 0 0 20px rgba(0,0,0,0.3);
+    }
+    .btn {
+      display:inline-block; padding:14px 28px; margin-top:16px; border-radius:12px;
+      background: linear-gradient(135deg, #FF6B00, #FF4500);
+      color:#fff; cursor:pointer; font-weight:700; text-decoration:none;
+      font-size: 22px;
+      border: 3px solid #FFD700;
+      box-shadow: 0 5px 20px rgba(255,69,0,0.6);
+      transition: all 0.3s;
+    }
+    .btn:hover { transform: scale(1.15) translateY(-2px); box-shadow: 0 8px 25px rgba(255,215,0,0.9); }
+    .footerHint { position: absolute; right: 14px; bottom: 14px; color:#FFD700; opacity:0.95; font-size:15px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+    #touchControls { position:absolute; right: 14px; bottom: 70px; z-index:30; display:flex; gap:10px; flex-direction:column; }
+    .touchBtn { 
+      width:60px; height:60px; border-radius:15px; 
+      background: linear-gradient(135deg, rgba(255,107,0,0.4), rgba(255,69,0,0.3)); 
+      display:flex; align-items:center; justify-content:center; 
+      color:#FFD700; font-size: 24px; font-weight:700; user-select:none; 
+      border: 3px solid rgba(255,215,0,0.6);
+      box-shadow: 0 4px 15px rgba(255,107,0,0.4);
+    }
+    @keyframes phaseAlert {
+      0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+      50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+    }
+    .phaseAlert { animation: phaseAlert 2s ease-out; }
+    @media (max-width:600px) {
+      .hud .meters { font-size:26px; }
+      .centerMsg { width:90%; }
+      .progressBar { width: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+
+  <div class="hud">
+    <div class="meters">Distancia: <span id="meters">0</span> m</div>
+    <div class="status">Velocidad: <span id="speed">0</span> m/s</div>
+    <div class="boosts">Boosts: <span id="boosts">0</span> | Max: <span id="maxSpeed">55</span></div>
+    <div class="progressBar" id="progressContainer" style="display:block;">
+      <div class="progressFill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <div id="phaseIndicator" class="phaseIndicator">¡NIVEL 2!</div>
+
+  <div id="gameOver" class="centerMsg">
+    <div style="font-size:28px; margin-bottom:10px;">¡Chocaste!</div>
+    <div id="finalMeters" style="font-size:20px; opacity:0.95"></div>
+    <div><a id="restartBtn" class="btn">Reintentar (Enter)</a></div>
+  </div>
+
+  <div class="footerHint">Controles: A/D o ← → (mover) | W/↑/Espacio (acelerar)</div>
+
+  <!-- Controles táctiles antiguos (ocultos) -->
+  <div id="touchControls">
+    <div class="touchBtn" id="touchLeft">◀</div>
+    <div class="touchBtn" id="touchJump">▲</div>
+    <div class="touchBtn" id="touchRight">▶</div>
+  </div>
+
+  <!-- Nuevos controles táctiles optimizados -->
+  <div id="mobileControls">
+    <div class="touchZone" id="leftZone">
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px;">
+        <div class="zoneIcon">◀</div>
+        <div class="zoneLabel">IZQUIERDA</div>
+      </div>
+    </div>
+    
+    <div class="touchZone" id="centerZone">
+      <div class="zoneIcon">▲</div>
+      <div class="zoneLabel">ACELERAR</div>
+    </div>
+    
+    <div class="touchZone" id="rightZone">
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px;">
+        <div class="zoneIcon">▶</div>
+        <div class="zoneLabel">DERECHA</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+
+  <script>
+  const container = document.getElementById('container');
+  const metersEl = document.getElementById('meters');
+  const speedEl = document.getElementById('speed');
+  const boostsEl = document.getElementById('boosts');
+  const maxSpeedEl = document.getElementById('maxSpeed');
+  const gameOverEl = document.getElementById('gameOver');
+  const finalMetersEl = document.getElementById('finalMeters');
+  const restartBtn = document.getElementById('restartBtn');
+  const progressFill = document.getElementById('progressFill');
+  const progressContainer = document.getElementById('progressContainer');
+  const phaseIndicator = document.getElementById('phaseIndicator');
+
+  let width = container.clientWidth;
+  let height = container.clientHeight;
+
+  // Escena
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x4da6ff);
+  scene.fog = new THREE.Fog(0x87ceeb, 30, 500);
+
+  const camera = new THREE.PerspectiveCamera(60, width/height, 0.1, 1000);
+  camera.position.set(0, 4, 10);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  // Iluminación mejorada
+  const amb = new THREE.AmbientLight(0xffffff, 0.65);
+  scene.add(amb);
+  const dir = new THREE.DirectionalLight(0xfff4e6, 1.4);
+  dir.position.set(10,20,5);
+  dir.castShadow = true;
+  dir.shadow.mapSize.width = 2048;
+  dir.shadow.mapSize.height = 2048;
+  scene.add(dir);
+  
+  const orangeLight = new THREE.DirectionalLight(0xffaa00, 0.5);
+  orangeLight.position.set(-8, 15, -10);
+  scene.add(orangeLight);
+
+  const accentLight = new THREE.PointLight(0xffd700, 0.8, 50);
+  accentLight.position.set(0, 10, 0);
+  scene.add(accentLight);
+
+  // Montañas de fondo
+  const mountains = new THREE.Group();
+  scene.add(mountains);
+
+  function createMountain(size, color) {
+    const geometry = new THREE.ConeGeometry(size, size * 2, 8);
+    const material = new THREE.MeshLambertMaterial({ 
+      color: color,
+      emissive: new THREE.Color(color).multiplyScalar(0.3),
+      emissiveIntensity: 0.2
+    });
+    const mountain = new THREE.Mesh(geometry, material);
+    return mountain;
+  }
+
+  function generateMountains() {
+    mountains.children.forEach(m => mountains.remove(m));
+    
+    for (let i = 0; i < 15; i++) {
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const size = rand(8, 20);
+      const mountain = createMountain(size, gamePhase === 1 ? 0x4a7c59 : 0x8b4789);
+      
+      mountain.position.set(
+        side * rand(25, 50),
+        -size + rand(0, 3),
+        rand(-300, 100)
+      );
+      
+      // Nieve en la cima
+      if (gamePhase === 1) {
+        const snowCap = new THREE.Mesh(
+          new THREE.ConeGeometry(size * 0.3, size * 0.4, 8),
+          new THREE.MeshLambertMaterial({ color: 0xffffff })
+        );
+        snowCap.position.y = size * 0.8;
+        mountain.add(snowCap);
+      }
+      
+      mountains.add(mountain);
+    }
+  }
+
+  // Materiales mejorados - Fase 1
+  const grassMaterial = new THREE.MeshLambertMaterial({ 
+    color: 0x7CFC00,
+    emissive: 0x228B22,
+    emissiveIntensity: 0.25
+  });
+  const dirtMaterial = new THREE.MeshLambertMaterial({ 
+    color: 0x8B4513,
+    emissive: 0x4a2511,
+    emissiveIntensity: 0.15
+  });
+
+  // Flores decorativas en islas
+  function addFlowersToIsland(island, width, depth) {
+    const flowerColors = [0xFF69B4, 0xFF1493, 0xFFFFE0, 0xFFD700];
+    const flowerCount = Math.floor(Math.random() * 8 + 5);
+    
+    for (let i = 0; i < flowerCount; i++) {
+      const flower = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 6, 6),
+        new THREE.MeshLambertMaterial({ 
+          color: flowerColors[Math.floor(Math.random() * flowerColors.length)],
+          emissive: 0xffffff,
+          emissiveIntensity: 0.3
+        })
+      );
+      flower.position.set(
+        (Math.random() - 0.5) * width * 0.8,
+        0.25,
+        (Math.random() - 0.5) * depth * 0.8
+      );
+      island.add(flower);
+    }
+  }
+
+  // Materiales - Fase 2 (Camino de la Serpiente mejorado)
+  const roadMaterial = new THREE.MeshLambertMaterial({ 
+    color: 0xB8C6D4, // Gris azulado claro
+    emissive: 0x8a9aaa,
+    emissiveIntensity: 0.15
+  });
+  const roadEdgeMaterial = new THREE.MeshLambertMaterial({ 
+    color: 0x2a3a4a, // Azul oscuro para los triángulos
+    emissive: 0x1a2a3a,
+    emissiveIntensity: 0.1
+  });
+  const triangleSpikeMaterial = new THREE.MeshLambertMaterial({
+    color: 0x3a4a5a, // Azul oscuro para picos
+    emissive: 0x2a3a4a,
+    emissiveIntensity: 0.15
+  });
+  const yellowCloudMaterial = new THREE.MeshLambertMaterial({ 
+    color: 0xFFD700,
+    emissive: 0xFFAA00,
+    emissiveIntensity: 0.4
+  });
+
+  const worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  // Power-ups: Boost de velocidad
+  function createSpeedBoost() {
+    const group = new THREE.Group();
+    
+    // Estrella central brillante
+    const star = new THREE.Mesh(
+      new THREE.SphereGeometry(0.4, 8, 8),
+      new THREE.MeshBasicMaterial({ 
+        color: 0x00ff00,
+        emissive: 0x00ff00,
+        emissiveIntensity: 1
+      })
+    );
+    group.add(star);
+    
+    // Anillo exterior
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.6, 0.1, 8, 16),     
+      new THREE.MeshBasicMaterial({ 
+        color: 0x00ff00,
+        transparent: true,
+        opacity: 0.6
+      })
+    );
+    group.add(ring);
+    
+    // Partículas alrededor
+    for (let i = 0; i < 4; i++) {
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x88ff88 })
+      );
+      const angle = (i / 4) * Math.PI * 2;
+      particle.position.set(Math.cos(angle) * 0.8, Math.sin(angle) * 0.8, 0);
+      group.add(particle);
+    }
+    
+    group.userData = { type: 'speedBoost', collected: false };
+    return group;
+  }
+
+  // Power-ups: Monedas
+  function createCoin() {
+    const group = new THREE.Group();
+    
+    // Moneda dorada
+    const coin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.4, 0.1, 16),
+      new THREE.MeshLambertMaterial({ 
+        color: 0xffd700,
+        emissive: 0xffaa00,
+        emissiveIntensity: 0.5
+      })
+    );
+    coin.rotation.z = Math.PI / 2;
+    group.add(coin);
+    
+    // Símbolo de estrella
+    const symbol = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 8, 8),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9
+      })
+    );
+    symbol.position.z = 0.08;
+    group.add(symbol);
+    
+    // Brillo
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.6, 12, 12),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xffff00,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.BackSide
+      })
+    );
+    group.add(glow);
+    
+    group.userData = { type: 'coin', collected: false, value: 50 };
+    return group;
+  }
+
+  // Sistema de partículas para estela
+  const trailParticles = [];
+  const maxTrailParticles = 30;
+
+  function createTrailParticle() {
+    const particle = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 6, 6),
+      new THREE.MeshBasicMaterial({
+        color: 0xFFD700,
+        transparent: true,
+        opacity: 0.8
+      })
+    );
+    return particle;
+  }
+
+  // Partículas ambientales
+  const ambientParticles = [];
+  function createAmbientParticles() {
+    for (let i = 0; i < 50; i++) {
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 4, 4),
+        new THREE.MeshBasicMaterial({
+          color: 0xFFFFFF,
+          transparent: true,
+          opacity: Math.random() * 0.6 + 0.2
+        })
+      );
+      particle.position.set(
+        (Math.random() - 0.5) * 40,
+        Math.random() * 15,
+        (Math.random() - 0.5) * 100 - 50
+      );
+      particle.userData = {
+        speedY: Math.random() * 0.3 + 0.1,
+        speedX: (Math.random() - 0.5) * 0.2
+      };
+      scene.add(particle);
+      ambientParticles.push(particle);
+    }
+  }
+
+  // Fase del juego
+  let gamePhase = 1;
+  const PHASE_2_START = 2000;
+  const ROAD_WIDTH = 8;
+  const ROAD_EDGE_HEIGHT = 1.2;
+
+  // Nube Kinton mejorada
+  const player = new THREE.Group();
+  const cloudMat = new THREE.MeshLambertMaterial({ 
+    color: 0xFFD700,
+    emissive: 0xFFAA00,
+    emissiveIntensity: 0.4
+  });
+  
+  // Más puffs para nube más densa
+  const puffPositions = [
+    {x:-0.75,y:0.3,z:0,s:0.7}, {x:0,y:0.45,z:0,s:0.75}, {x:0.75,y:0.3,z:0,s:0.7},
+    {x:-0.3,y:0,z:0.55,s:0.6}, {x:0.4,y:0,z:-0.55,s:0.6},
+    {x:0,y:-0.15,z:0,s:0.65}, {x:-0.5,y:0.15,z:-0.3,s:0.5}, {x:0.5,y:0.15,z:0.3,s:0.5}
+  ];
+  puffPositions.forEach(p => {
+    const g = new THREE.SphereGeometry(p.s, 16, 16);
+    const m = new THREE.Mesh(g, cloudMat);
+    m.position.set(p.x, p.y, p.z);
+    m.castShadow = true;
+    player.add(m);
+  });
+  player.position.set(0, 2.0, 0);
+  scene.add(player);
+
+  // Aura mejorada con múltiples capas
+  const auraGeo = new THREE.SphereGeometry(1.4, 20, 20);
+  const auraMat = new THREE.MeshBasicMaterial({ 
+    color: 0xFFFF00, 
+    transparent: true, 
+    opacity: 0.18,
+    side: THREE.BackSide
+  });
+  const aura = new THREE.Mesh(auraGeo, auraMat);
+  aura.position.set(0, 0.1, 0);
+  player.add(aura);
+
+  // Segunda capa de aura
+  const aura2 = new THREE.Mesh(
+    new THREE.SphereGeometry(1.6, 16, 16),
+    new THREE.MeshBasicMaterial({ 
+      color: 0xFFAA00, 
+      transparent: true, 
+      opacity: 0.1,
+      side: THREE.BackSide
+    })
+  );
+  aura2.position.set(0, 0.1, 0);
+  player.add(aura2);
+
+  // Destellos mejorados
+  const glowGeo = new THREE.SphereGeometry(0.4, 12, 12);
+  const glowMat = new THREE.MeshBasicMaterial({ 
+    color: 0xFFFACD, 
+    transparent: true, 
+    opacity: 0.5
+  });
+  for (let i = 0; i < 4; i++) {
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    const angle = (i / 4) * Math.PI * 2;
+    glow.position.set(Math.cos(angle) * 0.4, -0.25, Math.sin(angle) * 0.4);
+    player.add(glow);
+  }
+
+  // Física
+  let playerVelY = 0;
+  const gravity = -18;
+  let onGround = false;
+
+  // Obstáculos mejorados
+  function createObstacleCloud(size = 1, isPhase2 = false) {
+    const g = new THREE.Group();
+    const mat = isPhase2 ? 
+      new THREE.MeshLambertMaterial({ 
+        color: 0xff3333,
+        emissive: 0xcc0000,
+        emissiveIntensity: 0.5
+      }) :
+      new THREE.MeshLambertMaterial({ 
+        color: 0x5a5a5a,
+        emissive: 0x3a0000,
+        emissiveIntensity: 0.25
+      });
+    
+    // Más spheres para nubes más densas
+    const puffs = [
+      {x:0,y:0,z:0,s:0.55}, {x:0.65,y:0.1,z:-0.15,s:0.45}, 
+      {x:-0.6,y:0.08,z:0.2,s:0.4}, {x:0.15,y:0.45,z:0,s:0.35},
+      {x:-0.2,y:-0.2,z:-0.1,s:0.3}, {x:0.3,y:-0.15,z:0.25,s:0.3}
+    ];
+    
+    puffs.forEach(p => {
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(p.s * size, 14, 14), 
+        mat
+      );
+      sphere.position.set(p.x * size, p.y * size, p.z * size);
+      sphere.castShadow = true;
+      g.add(sphere);
+    });
+    
+    // Aura de peligro mejorada
+    const dangerAura = new THREE.Mesh(
+      new THREE.SphereGeometry(size * 0.8, 16, 16),
+      new THREE.MeshBasicMaterial({ 
+        color: isPhase2 ? 0xff0000 : 0x8b0000, 
+        transparent: true, 
+        opacity: isPhase2 ? 0.25 : 0.15,
+        side: THREE.BackSide 
+      })
+    );
+    g.add(dangerAura);
+    
+    // Efecto eléctrico para fase 2
+    if (isPhase2) {
+      for (let i = 0; i < 3; i++) {
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08 * size, 6, 6),
+          new THREE.MeshBasicMaterial({ color: 0xff6666, transparent: true, opacity: 0.8 })
+        );
+        const angle = (i / 3) * Math.PI * 2;
+        spark.position.set(
+          Math.cos(angle) * size * 0.7,
+          Math.sin(angle * 2) * size * 0.3,
+          Math.sin(angle) * size * 0.7
+        );
+        g.add(spark);
+      }
+    }
+    
+    return g;
+  }
+
+  // Isla mejorada con texturas
+  function createIslandPlatform(widthP, depthP, y=0) {
+    const group = new THREE.Group();
+    
+    // Top con patrón de pasto
+    const topGeo = new THREE.BoxGeometry(widthP, 0.25, depthP);
+    const top = new THREE.Mesh(topGeo, grassMaterial);
+    top.position.y = y;
+    top.receiveShadow = true;
+    group.add(top);
+    
+    // Añadir flores
+    addFlowersToIsland(group, widthP, depthP);
+    
+    // Borde de tierra
+    const edgeGeo = new THREE.BoxGeometry(widthP, 1.8, depthP);
+    const edge = new THREE.Mesh(edgeGeo, dirtMaterial);
+    edge.position.y = y - 1;
+    edge.receiveShadow = true;
+    group.add(edge);
+    
+    return group;
+  }
+
+  // Camino mejorado con patrón estilo Serpiente
+  function createRoadSegment(length, withEdges = true) {
+    const group = new THREE.Group();
+    
+    // Camino principal gris
+    const roadGeo = new THREE.BoxGeometry(ROAD_WIDTH, 0.35, length);
+    const road = new THREE.Mesh(roadGeo, roadMaterial);
+    road.receiveShadow = true;
+    group.add(road);
+    
+    if (withEdges) {
+      // Crear triángulos puntiagudos en los bordes (como la imagen)
+      const triangleCount = Math.floor(length / 2.5); // Un triángulo cada 2.5 unidades
+      const triangleSize = 1.2;
+      const triangleHeight = 1.5;
+      
+      for (let i = 0; i < triangleCount; i++) {
+        const zPos = -length/2 + (i * 2.5) + 1.25;
+        
+        // Triángulo izquierdo
+        const leftTriangle = new THREE.Mesh(
+          new THREE.ConeGeometry(triangleSize * 0.5, triangleHeight, 3),
+          triangleSpikeMaterial
+        );
+        leftTriangle.rotation.z = -Math.PI / 2; // Apunta hacia la izquierda
+        leftTriangle.rotation.y = Math.PI / 2;
+        leftTriangle.position.set(-ROAD_WIDTH/2 - triangleHeight/2 + 0.2, 0.2, zPos);
+        leftTriangle.castShadow = true;
+        group.add(leftTriangle);
+        
+        // Triángulo derecho
+        const rightTriangle = new THREE.Mesh(
+          new THREE.ConeGeometry(triangleSize * 0.5, triangleHeight, 3),
+          triangleSpikeMaterial
+        );
+        rightTriangle.rotation.z = Math.PI / 2; // Apunta hacia la derecha
+        rightTriangle.rotation.y = Math.PI / 2;
+        rightTriangle.position.set(ROAD_WIDTH/2 + triangleHeight/2 - 0.2, 0.2, zPos);
+        rightTriangle.castShadow = true;
+        group.add(rightTriangle);
+      }
+      
+      // Base oscura debajo de los triángulos (opcional, para más contraste)
+      const leftBase = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.4, length),
+        roadEdgeMaterial
+      );
+      leftBase.position.set(-ROAD_WIDTH/2 - 0.5, -0.1, 0);
+      group.add(leftBase);
+      
+      const rightBase = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.4, length),
+        roadEdgeMaterial
+      );
+      rightBase.position.set(ROAD_WIDTH/2 + 0.5, -0.1, 0);
+      group.add(rightBase);
+      
+      // Líneas decorativas en el camino (rayas del centro)
+      const lineCount = Math.floor(length / 8);
+      for (let i = 0; i < lineCount; i++) {
+        const line = new THREE.Mesh(
+          new THREE.BoxGeometry(0.3, 0.38, 3),
+          new THREE.MeshLambertMaterial({ color: 0x9aacbc })
+        );
+        line.position.z = -length/2 + (i * 8) + 4;
+        line.position.y = 0.02;
+        group.add(line);
+      }
+    }
+    
+    return group;
+  }
+
+  // Nubes de fondo mejoradas
+  function createBackgroundCloud(size = 1) {
+    const g = new THREE.Group();
+    const puffs = [
+      {x:0,y:0,z:0,s:0.5}, {x:0.6,y:0.12,z:-0.25,s:0.42}, 
+      {x:-0.55,y:0.08,z:0.2,s:0.38}, {x:0.2,y:0.35,z:0.1,s:0.32}
+    ];
+    puffs.forEach(p => {
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(p.s * size, 12, 12),
+        yellowCloudMaterial
+      );
+      sphere.position.set(p.x * size, p.y * size, p.z * size);
+      g.add(sphere);
+    });
+    return g;
+  }
+
+  // Estado del juego
+  let obstacles = [];
+  let roadSegments = [];
+  let backgroundClouds = [];
+  let powerUps = []; // Nuevo array para power-ups
+  let running = true;
+  let meters = 0;
+  let speedBoosts = 0; // Contador de boosts
+  let baseSpeed = 22;
+  let currentSpeed = baseSpeed;
+  let targetSpeed = baseSpeed;
+  let isAccelerating = false;
+  let maxSpeed = 55; // Ahora es variable
+  let spawnZ = -80;
+  let lastSpawnZ = 0;
+
+  function rand(min, max) { return Math.random()*(max-min) + min; }
+
+  // Inicializar mundo
+  function initWorld() {
+    worldGroup.children.forEach(c => worldGroup.remove(c));
+    obstacles = [];
+    roadSegments = [];
+    backgroundClouds = [];
+    spawnZ = -50; // Empezar más cerca
+    lastSpawnZ = 0;
+    
+    // Generar mundo inicial completo
+    if (gamePhase === 1) {
+      for (let i=0;i<20;i++) spawnIslandSection();
+    } else {
+      for (let i=0;i<20;i++) spawnRoadSection();
+    }
+  }
+
+  // Spawn isla mejorado
+  function spawnIslandSection() {
+    const w = rand(9, 15);
+    const d = rand(20, 38);
+    const y = rand(-1.2, 2.2);
+    const plat = createIslandPlatform(w, d, 0);
+    const xPlat = rand(-2, 2); // Más centrado
+    const zPlat = spawnZ;
+    plat.position.set(xPlat, y-1, zPlat);
+    worldGroup.add(plat);
+    roadSegments.push({obj: plat, type: 'island', z: zPlat});
+
+    const count = Math.floor(rand(2,5));
+    for (let i=0;i<count;i++) {
+      const size = rand(1, 1.6);
+      const cloud = createObstacleCloud(size, false);
+      const x = xPlat + rand(-w/2 + 2, w/2 - 2);
+      const z = zPlat + rand(-d/2 + 4, d/2 - 4);
+      const yObs = y + rand(1.5, 3.8);
+      cloud.position.set(x, yObs, z);
+      cloud.userData = { radius: size * 0.95 };
+      worldGroup.add(cloud);
+      obstacles.push(cloud);
+    }
+    
+    lastSpawnZ = spawnZ;
+    spawnZ -= rand(25, 35); // Spawn más frecuente
+  }
+
+  // Spawn camino mejorado
+  function spawnRoadSection() {
+    const segmentLength = 28;
+    const roadSeg = createRoadSegment(segmentLength, true);
+    roadSeg.position.set(0, -0.5, spawnZ);
+    worldGroup.add(roadSeg);
+    roadSegments.push({obj: roadSeg, type: 'road', z: spawnZ});
+
+    // Nubes amarillas
+    const bgCloudCount = Math.floor(rand(4, 7));
+    for (let i=0;i<bgCloudCount;i++) {
+      const bgCloud = createBackgroundCloud(rand(2.5, 5));
+      const side = Math.random() > 0.5 ? 1 : -1;
+      bgCloud.position.set(
+        side * rand(13, 28),
+        rand(-1, 10),
+        spawnZ + rand(-segmentLength/2, segmentLength/2)
+      );
+      worldGroup.add(bgCloud);
+      backgroundClouds.push(bgCloud);
+    }
+
+    // Obstáculos rojos
+    const obsCount = Math.floor(rand(1,3));
+    for (let i=0;i<obsCount;i++) {
+      const size = rand(1.1, 1.7);
+      const redCloud = createObstacleCloud(size, true);
+      redCloud.position.set(
+        rand(-ROAD_WIDTH/2 + 1.8, ROAD_WIDTH/2 - 1.8),
+        rand(1.2, 3.5),
+        spawnZ + rand(-segmentLength/2 + 6, segmentLength/2 - 6)
+      );
+      redCloud.userData = { radius: size * 0.95 };
+      worldGroup.add(redCloud);
+      obstacles.push(redCloud);
+    }
+
+    // Spawn power-ups en el camino
+    if (Math.random() < 0.2) { // 20% chance de moneda
+      const coin = createCoin();
+      coin.position.set(
+        rand(-ROAD_WIDTH/2 + 1.5, ROAD_WIDTH/2 - 1.5),
+        rand(1.5, 3),
+        spawnZ + rand(-segmentLength/2 + 6, segmentLength/2 - 6)
+      );
+      worldGroup.add(coin);
+      powerUps.push(coin);
+    }
+    
+    if (Math.random() < 0.08) { // 8% chance de speed boost
+      const boost = createSpeedBoost();
+      boost.position.set(
+        rand(-ROAD_WIDTH/2 + 1.5, ROAD_WIDTH/2 - 1.5),
+        rand(1.5, 3),
+        spawnZ + rand(-segmentLength/2 + 6, segmentLength/2 - 6)
+      );
+      worldGroup.add(boost);
+      powerUps.push(boost);
+    }
+
+    lastSpawnZ = spawnZ;
+    spawnZ -= segmentLength;
+  }
+
+  function checkCollisions() {
+    const px = player.position.x;
+    const py = player.position.y;
+    const pz = player.position.z;
+    const playerRadius = 1.3;
+    
+    // Colisión con obstáculos
+    for (let i=0;i<obstacles.length;i++) {
+      const o = obstacles[i];
+      if (!o) continue;
+      const ox = o.position.x;
+      const oy = o.position.y;
+      const oz = o.position.z;
+      const r = o.userData.radius || 1.0;
+      const dx = px - ox;
+      const dy = py - oy;
+      const dz = pz - oz;
+      const distSq = dx*dx + dy*dy + dz*dz;
+      const thresh = (playerRadius + r) * (playerRadius + r);
+      if (distSq < thresh) return true;
+    }
+    
+    // Colisión con power-ups
+    for (let i=0;i<powerUps.length;i++) {
+      const p = powerUps[i];
+      if (!p || p.userData.collected) continue;
+      
+      const dx = px - p.position.x;
+      const dy = py - p.position.y;
+      const dz = pz - p.position.z;
+      const distSq = dx*dx + dy*dy + dz*dz;
+      const collectRadius = 1.5;
+      
+      if (distSq < collectRadius * collectRadius) {
+        p.userData.collected = true;
+        
+        if (p.userData.type === 'speedBoost') {
+          // Aumentar velocidad máxima
+          maxSpeed += 5;
+          speedBoosts++;
+          boostsEl.textContent = speedBoosts;
+          maxSpeedEl.textContent = maxSpeed;
+          
+          // Efecto visual
+          for (let j = 0; j < 10; j++) {
+            const particle = createTrailParticle();
+            particle.material.color.setHex(0x00ff00);
+            particle.position.copy(p.position);
+            particle.userData = { 
+              life: 1.5, 
+              vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 3,
+                (Math.random() - 0.5) * 3,
+                (Math.random() - 0.5) * 3
+              )
+            };
+            scene.add(particle);
+            trailParticles.push(particle);
+          }
+        } else if (p.userData.type === 'coin') {
+          // Sumar metros
+          meters += p.userData.value;
+          
+          // Efecto visual
+          for (let j = 0; j < 8; j++) {
+            const particle = createTrailParticle();
+            particle.material.color.setHex(0xffd700);
+            particle.position.copy(p.position);
+            particle.userData = { 
+              life: 1.2, 
+              vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 2,
+                Math.random() * 2 + 1,
+                (Math.random() - 0.5) * 2
+              )
+            };
+            scene.add(particle);
+            trailParticles.push(particle);
+          }
+        }
+        
+        worldGroup.remove(p);
+      }
+    }
+    
+    return false;
+  }
+
+  // Input
+  const keys = {};
+  window.addEventListener('keydown', (e) => { 
+    keys[e.code] = true;
+    // Reiniciar con Enter cuando está en game over
+    if (e.code === 'Enter' && !running) {
+      startGame();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // Controles táctiles antiguos (compatibilidad)
+  const tLeft = document.getElementById('touchLeft');
+  const tRight = document.getElementById('touchRight');
+  const tJump = document.getElementById('touchJump');
+
+  tLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys['TouchLeft'] = true; });
+  tLeft.addEventListener('touchend', (e) => { e.preventDefault(); keys['TouchLeft'] = false; });
+  tRight.addEventListener('touchstart', (e) => { e.preventDefault(); keys['TouchRight'] = true; });
+  tRight.addEventListener('touchend', (e) => { e.preventDefault(); keys['TouchRight'] = false; });
+  tJump.addEventListener('touchstart', (e) => { e.preventDefault(); keys['TouchJump'] = true; });
+  tJump.addEventListener('touchend', (e) => { e.preventDefault(); keys['TouchJump'] = false; });
+
+  // Nuevos controles táctiles optimizados
+  const leftZone = document.getElementById('leftZone');
+  const rightZone = document.getElementById('rightZone');
+  const centerZone = document.getElementById('centerZone');
+
+  // Zona izquierda
+  leftZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    keys['TouchLeft'] = true;
+    leftZone.classList.add('active');
+  });
+  leftZone.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    keys['TouchLeft'] = false;
+    leftZone.classList.remove('active');
+  });
+  leftZone.addEventListener('touchcancel', (e) => {
+    e.preventDefault();
+    keys['TouchLeft'] = false;
+    leftZone.classList.remove('active');
+  });
+
+  // Zona derecha
+  rightZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    keys['TouchRight'] = true;
+    rightZone.classList.add('active');
+  });
+  rightZone.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    keys['TouchRight'] = false;
+    rightZone.classList.remove('active');
+  });
+  rightZone.addEventListener('touchcancel', (e) => {
+    e.preventDefault();
+    keys['TouchRight'] = false;
+    rightZone.classList.remove('active');
+  });
+
+  // Zona central (acelerar)
+  centerZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    keys['TouchJump'] = true;
+    centerZone.classList.add('active');
+  });
+  centerZone.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    keys['TouchJump'] = false;
+    centerZone.classList.remove('active');
+  });
+  centerZone.addEventListener('touchcancel', (e) => {
+    e.preventDefault();
+    keys['TouchJump'] = false;
+    centerZone.classList.remove('active');
+  });
+
+  // Crear partículas ambientales
+  createAmbientParticles();
+
+  // Game Loop
+  let lastTime = performance.now();
+  let animationTime = 0;
+  let hasChangedPhase = false;
+  let trailTimer = 0;
+  
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    animationTime += dt;
+    
+    if (!running) {
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // Transición gradual de color pre-fase 2
+    if (meters >= PHASE_2_START - 200 && meters < PHASE_2_START && gamePhase === 1) {
+      const transition = (meters - (PHASE_2_START - 200)) / 200;
+      const skyColor = new THREE.Color(0x4da6ff).lerp(new THREE.Color(0xE91E8C), transition);
+      scene.background = skyColor;
+      scene.fog.color = skyColor;
+    }
+
+    // Cambio de fase
+    if (meters >= PHASE_2_START && !hasChangedPhase) {
+      hasChangedPhase = true;
+      gamePhase = 2;
+      
+      // Animación de cambio de fase
+      phaseIndicator.classList.add('phaseAlert');
+      setTimeout(() => {
+        phaseIndicator.classList.remove('phaseAlert');
+      }, 2000);
+      
+      // Cambiar escenario completo
+      scene.background = new THREE.Color(0xE91E8C);
+      scene.fog.color = new THREE.Color(0xE91E8C);
+      scene.fog.near = 40;
+      scene.fog.far = 600;
+      
+      // Cambiar iluminación
+      amb.intensity = 0.6;
+      dir.color = new THREE.Color(0xffd4e6);
+      orangeLight.color = new THREE.Color(0xff66aa);
+      orangeLight.intensity = 0.6;
+      
+      // Limpiar y regenerar
+      worldGroup.children.forEach(c => worldGroup.remove(c));
+      obstacles = [];
+      roadSegments = [];
+      backgroundClouds = [];
+      powerUps = [];
+      spawnZ = -50;
+      for (let i=0;i<20;i++) spawnRoadSection();
+      
+      // Regenerar montañas para fase 2
+      generateMountains();
+      
+      progressContainer.style.display = 'none';
+    }
+
+    // Actualizar barra de progreso
+    if (gamePhase === 1) {
+      const progress = Math.min((meters / PHASE_2_START) * 100, 100);
+      progressFill.style.width = progress + '%';
+    }
+
+    // Sistema de aceleración
+    isAccelerating = keys['KeyW'] || keys['ArrowUp'] || keys['Space'] || keys['TouchJump'];
+    targetSpeed = isAccelerating ? maxSpeed : baseSpeed;
+    
+    const speedLerpFactor = isAccelerating ? 0.08 : 0.05;
+    currentSpeed += (targetSpeed - currentSpeed) * speedLerpFactor;
+    
+    const difficultyFactor = 1 + Math.min(meters/1200, 0.9);
+    const finalSpeed = currentSpeed * difficultyFactor;
+    const moveSpeed = finalSpeed * dt;
+    
+    worldGroup.children.forEach(child => {
+      child.position.z += moveSpeed;
+    });
+
+    // Partículas de estela cuando acelera
+    trailTimer += dt;
+    if (isAccelerating && trailTimer > 0.05) {
+      trailTimer = 0;
+      if (trailParticles.length < maxTrailParticles) {
+        const particle = createTrailParticle();
+        particle.position.copy(player.position);
+        particle.position.y -= 0.3;
+        particle.position.z += 1;
+        particle.userData = { life: 1.0, vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.5,
+          (Math.random() - 0.5) * 0.3,
+          Math.random() * 0.8 + 0.5
+        )};
+        scene.add(particle);
+        trailParticles.push(particle);
+      }
+    }
+
+    // Actualizar partículas de estela
+    for (let i = trailParticles.length - 1; i >= 0; i--) {
+      const p = trailParticles[i];
+      p.userData.life -= dt * 2;
+      p.material.opacity = p.userData.life * 0.8;
+      p.position.add(p.userData.vel.clone().multiplyScalar(dt * 2));
+      p.scale.setScalar(p.userData.life * 0.8);
+      
+      if (p.userData.life <= 0) {
+        scene.remove(p);
+        trailParticles.splice(i, 1);
+      }
+    }
+
+    // Partículas ambientales
+    ambientParticles.forEach(p => {
+      p.position.y += p.userData.speedY * dt;
+      p.position.x += p.userData.speedX * dt;
+      p.position.z += moveSpeed * 0.3;
+      
+      if (p.position.y > 15) p.position.y = -2;
+      if (p.position.z > camera.position.z + 20) {
+        p.position.z = camera.position.z - 70;
+      }
+      
+      p.material.opacity = 0.2 + Math.sin(animationTime * 2 + p.position.x) * 0.3;
+    });
+
+    // Efectos de aura mejorados
+    if (aura) {
+      const speedIntensity = (currentSpeed - baseSpeed) / (maxSpeed - baseSpeed);
+      aura.material.opacity = 0.18 + speedIntensity * 0.3;
+      aura.scale.setScalar(1 + speedIntensity * 0.4 + Math.sin(animationTime * 4) * 0.05);
+      aura.rotation.y += dt * 0.6;
+      
+      if (aura2) {
+        aura2.material.opacity = 0.1 + speedIntensity * 0.2;
+        aura2.scale.setScalar(1 + speedIntensity * 0.5 + Math.cos(animationTime * 3) * 0.06);
+        aura2.rotation.y -= dt * 0.4;
+      }
+    }
+
+    // Limpiar obstáculos
+    obstacles = obstacles.filter(o => {
+      if (o.position.z > camera.position.z + 15) {
+        worldGroup.remove(o);
+        return false;
+      }
+      o.rotation.y += dt * 0.4;
+      // Efecto de pulso en obstáculos
+      const pulse = Math.sin(animationTime * 3 + o.position.x) * 0.03;
+      o.scale.setScalar(1 + pulse);
+      return true;
+    });
+    
+    // Limpiar segmentos
+    roadSegments = roadSegments.filter(seg => {
+      const obj = seg.obj;
+      if (!obj) return false;
+      if (obj.position.z > camera.position.z + 25) {
+        worldGroup.remove(obj);
+        return false;
+      }
+      return true;
+    });
+
+    // Limpiar nubes de fondo
+    backgroundClouds = backgroundClouds.filter(bg => {
+      if (bg.position.z > camera.position.z + 30) {
+        worldGroup.remove(bg);
+        return false;
+      }
+      // Rotación lenta
+      bg.rotation.y += dt * 0.15;
+      return true;
+    });
+
+    // Spawn continuo mejorado - CRÍTICO: mantener camino sin huecos
+    if (spawnZ > -1000) {
+      while (spawnZ > -1000) {
+        if (gamePhase === 1) {
+          spawnIslandSection();
+        } else {
+          spawnRoadSection();
+        }
+      }
+    }
+
+    // Movimiento lateral
+    let moveX = 0;
+    if (keys['KeyA'] || keys['ArrowLeft'] || keys['TouchLeft']) moveX = -1;
+    if (keys['KeyD'] || keys['ArrowRight'] || keys['TouchRight']) moveX = 1;
+
+    const lateralSpeed = 10;
+    player.position.x += moveX * lateralSpeed * dt;
+    
+    // Límites según fase
+    const maxX = gamePhase === 1 ? 6.5 : (ROAD_WIDTH/2 - 1.2);
+    player.position.x = Math.max(-maxX, Math.min(maxX, player.position.x));
+    
+    // Inclinación mejorada
+    const targetRotZ = -moveX * 0.18;
+    const targetRotX = Math.sin(animationTime * 3) * 0.05;
+    player.rotation.z += (targetRotZ - player.rotation.z) * 0.12;
+    player.rotation.x += (targetRotX - player.rotation.x) * 0.1;
+
+    // Salto mejorado
+    const wantJump = (keys['KeyW'] || keys['ArrowUp']) && onGround;
+    if (wantJump) {
+      playerVelY = 11;
+      onGround = false;
+      
+      // Efecto de partículas al saltar
+      for (let i = 0; i < 5; i++) {
+        const jumpParticle = createTrailParticle();
+        jumpParticle.position.copy(player.position);
+        jumpParticle.position.y -= 0.5;
+        jumpParticle.userData = { 
+          life: 0.8, 
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 2,
+            Math.random() * 0.5,
+            (Math.random() - 0.5) * 0.5
+          )
+        };
+        scene.add(jumpParticle);
+        trailParticles.push(jumpParticle);
+      }
+    }
+    
+    playerVelY += gravity * dt;
+    player.position.y += playerVelY * dt;
+    
+    const groundY = gamePhase === 1 ? 1.6 : 1.0;
+    if (player.position.y <= groundY) {
+      player.position.y = groundY;
+      playerVelY = 0;
+      onGround = true;
+    }
+    
+    // Bobbing mejorado
+    if (onGround) {
+      player.position.y = groundY + Math.sin(animationTime * 3.5) * 0.1;
+    }
+
+    // Cámara dinámica mejorada
+    const camTargetPos = new THREE.Vector3(
+      player.position.x * 0.65, 
+      player.position.y + 3, 
+      player.position.z + 13
+    );
+    camera.position.lerp(camTargetPos, 0.12);
+    
+    const lookTarget = new THREE.Vector3(
+      player.position.x * 0.35, 
+      player.position.y + 0.2, 
+      player.position.z - 15
+    );
+    const currentLookAt = new THREE.Vector3();
+    camera.getWorldDirection(currentLookAt);
+    currentLookAt.multiplyScalar(-1).add(camera.position);
+    currentLookAt.lerp(lookTarget, 0.1);
+    camera.lookAt(currentLookAt);
+
+    // Efecto de shake cuando acelera mucho
+    if (isAccelerating && currentSpeed > maxSpeed * 0.8) {
+      camera.position.x += (Math.random() - 0.5) * 0.02;
+      camera.position.y += (Math.random() - 0.5) * 0.02;
+    }
+
+    // Métricas
+    const metersPerUnit = 0.52;
+    meters += moveSpeed * metersPerUnit / dt * dt;
+    metersEl.textContent = Math.floor(meters);
+    speedEl.textContent = Math.round(finalSpeed);
+
+    if (checkCollisions()) {
+      endGame();
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  function startGame() {
+    running = true;
+    meters = 0;
+    speedBoosts = 0;
+    maxSpeed = 55;
+    currentSpeed = baseSpeed;
+    targetSpeed = baseSpeed;
+    isAccelerating = false;
+    gamePhase = 1;
+    hasChangedPhase = false;
+    player.position.set(0, 2.0, 0);
+    playerVelY = 0;
+    onGround = false;
+    lastTime = performance.now();
+    animationTime = 0;
+    trailTimer = 0;
+    
+    // Actualizar UI
+    boostsEl.textContent = '0';
+    maxSpeedEl.textContent = '55';
+    
+    // Limpiar partículas
+    trailParticles.forEach(p => scene.remove(p));
+    trailParticles.length = 0;
+    
+    // Reset escenario
+    scene.background = new THREE.Color(0x4da6ff);
+    scene.fog.color = new THREE.Color(0x87ceeb);
+    scene.fog.near = 30;
+    scene.fog.far = 500;
+    
+    amb.intensity = 0.65;
+    dir.color = new THREE.Color(0xfff4e6);
+    orangeLight.color = new THREE.Color(0xffaa00);
+    orangeLight.intensity = 0.5;
+    
+    progressContainer.style.display = 'block';
+    progressFill.style.width = '0%';
+    
+    initWorld();
+    gameOverEl.style.display = 'none';
+  }
+
+  function endGame() {
+    running = false;
+    finalMetersEl.textContent = 'Distancia recorrida: ' + Math.floor(meters) + ' m';
+    if (meters >= PHASE_2_START) {
+      finalMetersEl.textContent += ' - ¡Llegaste al Nivel 2!';
+    }
+    gameOverEl.style.display = 'block';
+    
+    // En móvil, al hacer tap en cualquier lugar se reinicia
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      restartBtn.textContent = 'Toca para Reintentar';
+    }
+  }
+
+  restartBtn.addEventListener('click', () => {
+    startGame();
+  });
+  
+  // También permitir tap en el game over screen en móvil
+  gameOverEl.addEventListener('touchstart', (e) => {
+    if (!running && e.target !== restartBtn) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    width = container.clientWidth; 
+    height = container.clientHeight;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+  });
+
+  initWorld();
+  startGame();
+  animate(performance.now());
+
+  setTimeout(() => {
+    camera.position.z = 13;
+  }, 600);
+
+  </script>
+</body>
+</html>
